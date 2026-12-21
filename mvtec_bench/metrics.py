@@ -6,6 +6,7 @@ from scipy import ndimage
 from sklearn.metrics import average_precision_score, roc_auc_score
 
 METRIC_KEYS = ("image_auroc", "image_ap", "pixel_auroc", "pro")
+CONNECTIVITY_8 = np.ones((3, 3), dtype=int)   # 官方 PRO 以 8-連通定義連通異常區域
 
 
 def _single_class(y: np.ndarray) -> bool:
@@ -34,7 +35,7 @@ def pro_score(
     fpr_limit: float = 0.3,
     num_thresholds: int = 1000,
 ) -> float:
-    """Per-Region Overlap：每個連通異常區域的覆蓋率（TPR）對 FPR 的曲線，
+    """Per-Region Overlap：每個連通（8-連通）異常區域的覆蓋率（TPR）對 FPR 的曲線，
     積分到 fpr_limit 並除以 fpr_limit 正規化到 [0,1]（MVTec 官方定義）。"""
     masks = np.asarray(masks).astype(bool)
     maps = np.asarray(maps, dtype=np.float32)
@@ -46,7 +47,7 @@ def pro_score(
     for m, a in zip(masks, maps):
         if not m.any():
             continue
-        labeled, n = ndimage.label(m)
+        labeled, n = ndimage.label(m, structure=CONNECTIVITY_8)
         region_vals.extend(np.sort(a[labeled == i]) for i in range(1, n + 1))
 
     # 門檻：整體線性範圍 + 正常像素分位數（讓低 FPR 區間解析度足夠）

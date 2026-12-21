@@ -64,6 +64,17 @@ def test_pro_weights_regions_equally():
     assert 0.45 < pro_score(masks, maps) < 0.7
 
 
+def test_pro_diagonal_touching_blobs_are_one_region():
+    """斜角相連視為同一區域（8-連通）：大塊偵測到、1 px 小塊沒偵測到，
+    若誤用 4-連通會拆成兩個區域而得到約 0.5。"""
+    masks = np.zeros((1, 16, 16), dtype=bool)
+    masks[0, 4:8, 4:8] = True          # 16 px
+    masks[0, 8, 8] = True              # 1 px，僅以對角線與上一塊相連
+    maps = np.zeros(masks.shape, dtype=np.float32)
+    maps[0, 4:8, 4:8] = 1.0
+    assert pro_score(masks, maps) > 0.8
+
+
 def test_pro_nan_without_anomaly():
     masks = np.zeros((2, 8, 8), dtype=bool)
     assert np.isnan(pro_score(masks, np.random.rand(2, 8, 8)))
