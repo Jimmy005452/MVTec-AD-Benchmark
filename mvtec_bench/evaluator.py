@@ -116,7 +116,6 @@ def run_benchmark(
     batch_size: int,
     eval_size: int,
     device: str,
-    image_size: int,
     factory: Optional[Callable[..., AnomalyModel]] = None,
 ) -> Tuple[Results, Dict[str, str]]:
     """逐一評估模型；單一模型失敗不會中斷其他模型。回傳 (results, errors)。"""
@@ -124,11 +123,17 @@ def run_benchmark(
     results: Results = {}
     errors: Dict[str, str] = {}
     for name in tqdm(model_names, desc="Models", unit="model"):
+        model = None
         try:
-            model = factory(name, device=device, image_size=image_size)
+            model = factory(name, device=device)
             model.load()
             results[name] = evaluate_model(model, records_by_category, batch_size, eval_size)
-            model.unload()
         except Exception as e:  # noqa: BLE001
             errors[name] = format_error(e)
+        finally:                      # 成功或失敗都釋放，避免多模型連跑時記憶體累積
+            if model is not None:
+                try:
+                    model.unload()
+                except Exception:     # noqa: BLE001
+                    pass
     return results, errors

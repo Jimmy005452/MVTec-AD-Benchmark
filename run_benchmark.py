@@ -3,7 +3,7 @@ import sys
 
 from mvtec_bench.config import BenchConfig, parse_args
 from mvtec_bench.data import (build_records, count_missing_masks, filter_categories, group_by_category,
-                              limit_per_category, load_fiftyone_dataset, select_split)
+                              limit_per_category, load_fiftyone_dataset, select_split, validate_fields)
 from mvtec_bench.evaluator import run_benchmark
 from mvtec_bench.models import list_models
 from mvtec_bench.report import build_report, save_report
@@ -11,6 +11,7 @@ from mvtec_bench.report import build_report, save_report
 
 def prepare_data(cfg: BenchConfig):
     dataset = load_fiftyone_dataset(cfg.dataset)
+    validate_fields(dataset, cfg.category_field, cfg.label_field)
     view = select_split(dataset, cfg.split)
     records = build_records(view, cfg.category_field, cfg.label_field, cfg.mask_field)
     records = filter_categories(records, cfg.categories)
@@ -29,9 +30,7 @@ def main(argv=None) -> int:
     if missing:
         print(f"WARNING: {missing} anomalous images have no mask (field '{cfg.mask_field}'); "
               "P-AUROC will be skipped. Check the dataset field names with dataset.get_field_schema().")
-    results, errors = run_benchmark(
-        cfg.models, data, cfg.batch_size, cfg.eval_size, cfg.device, cfg.image_size
-    )
+    results, errors = run_benchmark(cfg.models, data, cfg.batch_size, cfg.eval_size, cfg.device)
     meta = {"Dataset": cfg.dataset, "Split": cfg.split, "Device": cfg.device,
             "Categories": len(data), "Images": len(all_records),
             "Anomalous without mask": missing}

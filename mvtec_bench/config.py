@@ -13,7 +13,6 @@ class BenchConfig:
     max_per_category: Optional[int] = None
     batch_size: int = 16
     device: str = "auto"
-    image_size: int = 224
     eval_size: int = 256
     output_dir: str = "results"
     category_field: str = "category"
@@ -32,7 +31,7 @@ def default_device() -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="MVTec-AD zero-shot benchmark (inference only)")
+    p = argparse.ArgumentParser(description="MVTec-AD anomaly detection benchmark (inference only)")
     p.add_argument("--models", nargs="+", default=["clip_zeroshot"])
     p.add_argument("--dataset", default="Voxel51/mvtec-ad")
     p.add_argument("--split", default="test")
@@ -40,7 +39,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-per-category", type=int, default=None)
     p.add_argument("--batch-size", type=int, default=16)
     p.add_argument("--device", default="auto")
-    p.add_argument("--image-size", type=int, default=224)
     p.add_argument("--eval-size", type=int, default=256)
     p.add_argument("--output-dir", default="results")
     p.add_argument("--category-field", default="category")
@@ -52,7 +50,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> BenchConfig:
-    ns = build_parser().parse_args(argv)
+    parser = build_parser()
+    ns = parser.parse_args(argv)
+    if not ns.list_models:                       # 在載入資料集前先檢查模型名稱
+        from .models import list_models
+        unknown = [m for m in ns.models if m not in list_models()]
+        if unknown:
+            parser.error(f"unknown model(s) {unknown}; available: {list_models()}")
     cfg = BenchConfig(**vars(ns))
     if cfg.device == "auto":
         cfg.device = default_device()
