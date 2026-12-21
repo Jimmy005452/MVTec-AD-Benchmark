@@ -88,6 +88,16 @@ def select_split(dataset, split: str):
     return view
 
 
+def validate_fields(dataset, category_field: str, label_field: str) -> None:
+    """category / label 欄位不存在時直接報錯（否則 label 缺失會讓所有樣本被當成 good）。"""
+    missing = [f for f in (category_field, label_field) if not dataset.has_field(f)]
+    if missing:
+        raise ValueError(
+            f"Field(s) {missing} not found in dataset; check dataset.get_field_schema() "
+            "and pass --category-field / --label-field."
+        )
+
+
 def build_records(view, category_field: str, label_field: str, mask_field: str) -> List[Record]:
     return [sample_to_record(s, category_field, label_field, mask_field) for s in view]
 
@@ -96,7 +106,13 @@ def filter_categories(records: List[Record], categories: Optional[List[str]]) ->
     if not categories:
         return records
     wanted = set(categories)
-    return [r for r in records if r.category in wanted]
+    out = [r for r in records if r.category in wanted]
+    if not out:
+        raise ValueError(
+            f"No records match categories {sorted(wanted)}. "
+            f"Available: {sorted({r.category for r in records})}"
+        )
+    return out
 
 
 def group_by_category(records: List[Record]) -> Dict[str, List[Record]]:
@@ -124,21 +140,29 @@ def load_image(path: str) -> Image.Image:
     return Image.open(path).convert("RGB")
 
 
+def resize_mask(mask: np.ndarray, size: int) -> np.ndarray:
+    """bool mask -> (size, size) bool。縮小時用 BOX（面積平均）後取 > 0，
+    只要來源像素有缺陷就保留，避免 NEAREST 讓細長缺陷斷裂或消失而改變 PRO 的區域數。"""
+    img = Image.fromarray((np.asarray(mask, dtype=bool) * 255).astype(np.uint8))
+    if img.size != (size, size):
+        img = img.resize((size, size), Image.BOX)
+    return np.asarray(img) > 0
+
+
 def load_mask(record: Record, size: int) -> Optional[np.ndarray]:
     """回傳 (size, size) bool mask；異常樣本缺 mask 時回傳 None。"""
     if record.mask_path:
-        m = Image.open(record.mask_path).convert("L")
+        src = np.asarray(Image.open(record.mask_path).convert("L")) > 0
     elif record.mask_array is not None:
         arr = np.asarray(record.mask_array)
         if arr.ndim == 3:
             arr = arr.max(axis=-1)
-        m = Image.fromarray(((arr > 0) * 255).astype(np.uint8))
+        src = arr > 0
     elif not record.is_anomaly:
         return np.zeros((size, size), dtype=bool)
     else:
         return None
-    m = m.resize((size, size), Image.NEAREST)
-    return np.asarray(m) > 0
+    return resize_mask(src, size)
 
 
 def count_missing_masks(records: List[Record]) -> int:
