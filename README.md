@@ -19,9 +19,3 @@ pytest                                                               # 執行單
 
 ## 輸出
 - 終端機顯示進度條與結果表；結果同時存成 `results/benchmark_<時間>.txt`。
-
-## 備註
-- anode_patchcore 使用 Hugging Face `peanut2butter9/anode-models` 的 memory bank（以 MVTec 訓練影像建立，非 zero-shot），授權 CC BY-NC-SA 4.0，僅限非商業使用。
-- CLIP Zero-shot 的異常圖由多尺度滑動視窗計算（每張約 46 次 CLIP 推論），因此比只算影像分數慢；準確度為簡易基準。
-- WinCLIP 需要 `open_clip_torch<2.26.1`（anomalib 的相容範圍），否則會出現 `too many values to unpack`。
-- WinCLIP 的 open_clip 權重為舊版 pickle 格式，程式僅在建立該模型時放寬 `torch.load` 的 `weights_only`（需信任 open_clip 官方權重來源）；不想放寬可設 `WinCLIPModel(allow_legacy_checkpoint=False)`。
