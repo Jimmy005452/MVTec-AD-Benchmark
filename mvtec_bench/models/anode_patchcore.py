@@ -17,7 +17,7 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter
 
 from .base import AnomalyModel, Prediction
-from .utils import IMAGENET_MEAN, IMAGENET_STD, preprocess_images
+from .utils import IMAGENET_MEAN, IMAGENET_STD, free_memory, preprocess_images
 
 REPO_ID = "peanut2butter9/anode-models"
 REVISION = "3a1688a96c1f93f5025f1789a3f986d7d76ab58d"   # 固定版本，避免 bundle 更新造成結果變動
@@ -82,8 +82,19 @@ class AnoDePatchCore(AnomalyModel):
         self.input_size = input_size
         self._category = None
         self._bank = None
+        self._backbone = None
         self._layers: List[str] = []
         self._k = 1
+
+    def is_ready(self) -> bool:
+        """backbone 於 load() 取得；bank 為每類別惰性下載，首次 predict 後才存在。"""
+        return self._backbone is not None and self._bank is not None
+
+    def unload(self) -> None:
+        self._backbone = None
+        self._bank = None
+        self._category = None
+        free_memory()
 
     def load(self) -> None:
         from torchvision.models import Wide_ResNet50_2_Weights, wide_resnet50_2

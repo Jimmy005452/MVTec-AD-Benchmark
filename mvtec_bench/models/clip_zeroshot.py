@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 from .base import AnomalyModel, Prediction
-from .utils import clean_category
+from .utils import clean_category, free_memory
 
 NORMAL_TEMPLATES = ["a photo of a {}.", "a photo of a flawless {}.", "a photo of a perfect {}."]
 ANOMALY_TEMPLATES = ["a photo of a damaged {}.", "a photo of a {} with a defect.", "a photo of a broken {}."]
@@ -83,6 +83,17 @@ class CLIPZeroShot(AnomalyModel):
         self.window_scales = tuple(window_scales)
         self.chunk_size = chunk_size
         self._text_cache: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
+        self.model = None
+        self.processor = None
+
+    def is_ready(self) -> bool:
+        return self.model is not None and self.processor is not None
+
+    def unload(self) -> None:
+        self.model = None
+        self.processor = None
+        self._text_cache.clear()
+        free_memory()
 
     def load(self) -> None:
         from transformers import CLIPModel, CLIPProcessor

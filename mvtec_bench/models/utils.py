@@ -1,4 +1,5 @@
 """模型共用前處理 / 文字工具。"""
+import gc
 from typing import List, Sequence
 
 import numpy as np
@@ -28,3 +29,14 @@ def preprocess_images(
         a = (a - np.asarray(mean, dtype=np.float32)) / np.asarray(std, dtype=np.float32)
         arrs.append(a.transpose(2, 0, 1))
     return np.stack(arrs).astype(np.float32)
+
+
+def free_memory() -> None:
+    """釋放 Python 與 CUDA 快取，供各模型 unload() 使用。"""
+    gc.collect()
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except ImportError:
+        pass

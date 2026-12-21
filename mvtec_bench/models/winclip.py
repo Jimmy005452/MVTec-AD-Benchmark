@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 from .base import AnomalyModel, Prediction
-from .utils import clean_category, preprocess_images
+from .utils import clean_category, free_memory, preprocess_images
 
 
 def build_init_kwargs(cls: Any, class_name: str) -> Dict[str, Any]:
@@ -88,12 +88,24 @@ class WinCLIPModel(AnomalyModel):
         self._net = None
         self._category: Optional[str] = None
 
+    def is_ready(self) -> bool:
+        """WinClipModel 依類別惰性建立，首次 predict 後才存在。"""
+        return self._net is not None
+
+    def unload(self) -> None:
+        self._net = None
+        self._category = None
+        free_memory()
+
     def load(self) -> None:
         from anomalib.models.image.winclip.torch_model import WinClipModel
         self._cls = WinClipModel
 
     def _ensure(self, category: str) -> None:
         if self._category != category:
+            self._net = None            # 先釋放舊類別的模型，避免換類別時同時佔用兩份
+            self._category = None
+            free_memory()
             kwargs = build_init_kwargs(self._cls, clean_category(category))
             guard = legacy_torch_load() if self.allow_legacy_checkpoint else contextlib.nullcontext()
             try:
